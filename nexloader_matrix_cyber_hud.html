@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="tr" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Google Search Console HTML Etiketi -->
+    <meta name="google-site-verification" content="nL7KzzQE8iKlCapnlA3dx__q98cAHX627LSO3t_-L4I" />
+    <title>NexLoader - Matrix Cyber HUD</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Share Tech Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <script>
+        // Tailwind özel yazı tipleri, renkler ve yavaş dönüş animasyonları
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                    },
+                    colors: {
+                        matrix: '#00ff41',
+                        matrixDark: '#020602',
+                    },
+                    animation: {
+                        'spin-slow': 'spin 28s linear infinite',
+                        'spin-reverse-slow': 'spinReverse 36s linear infinite',
+                    },
+                    keyframes: {
+                        spinReverse: {
+                            '0%': { transform: 'rotate(360deg)' },
+                            '100%': { transform: 'rotate(0deg)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Temel sayfa düzeni ve yatay taşma koruması */
+        html, body {
+            background-color: #020602;
+            color: #e5ffe9;
+            overflow-x: hidden;
+            overflow-y: auto;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Layer 0: Matrix kod yağmuru tuvali */
+        #matrix-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            display: block;
+        }
+
+        /* Köşe L-Şeklinde HUD Çerçeveleri */
+        .hud-corner {
+            position: fixed;
+            width: 36px;
+            height: 36px;
+            border-color: #00ff41;
+            z-index: 2;
+            pointer-events: none;
+            filter: drop-shadow(0 0 8px rgba(0, 255, 65, 0.8));
+        }
+
+        /* Yarı saydam Matrix cam kart stili */
+        .glass-matrix {
+            background: rgba(2, 14, 4, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 65, 0.28);
+        }
+
+        /* Koyu kontrastlı modal/panel cam stili */
+        .glass-matrix-strong {
+            background: rgba(2, 10, 3, 0.96);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(0, 255, 65, 0.45);
+        }
+
+        /* Layer 1: Sabit Cyber HUD katmanı */
+        #fixed-cyber-hud {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .hud-keyboard-wrapper {
+            perspective: 900px;
+            pointer-events: none;
+        }
+
+        .hud-keyboard {
+            transform: rotateX(22deg);
+            transform-style: preserve-3d;
+            background: rgba(0, 20, 4, 0.55);
+            border: 1.5px solid rgba(0, 255, 65, 0.72);
+            box-shadow: 0 0 28px rgba(0, 255, 65, 0.22), inset 0 0 18px rgba(0, 255, 65, 0.12);
+            pointer-events: none;
+        }
+
+        .cyber-key {
+            font-family: 'Share Tech Mono', monospace;
+            background: rgba(0, 25, 6, 0.65);
+            border: 1px solid rgba(0, 255, 65, 0.62);
+            color: #00ff41;
+            text-shadow: 0 0 6px rgba(0, 255, 65, 0.75);
+            transition: transform 0.06s ease, background-color 0.06s ease, box-shadow 0.06s ease, color 0.06s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        .cyber-key:hover {
+            border-color: #9effb3;
+            box-shadow: 0 0 12px rgba(0, 255, 65, 0.55);
+        }
+
+        .cyber-key.key-active {
+            background: #00ff41 !important;
+            color: #020602 !important;
+            font-weight: 900;
+            text-shadow: none;
+            border-color: #d4ffe0;
+            transform: translateY(2px) scale(0.95);
+            box-shadow: 0 0 18px #00ff41, 0 0 38px rgba(0, 255, 65, 0.95) !important;
+        }
+
+        .mouse-interactive {
+            pointer-events: none;
+        }
+
+        .mouse-btn-zone {
+            fill: rgba(0, 25, 6, 0.65);
+            stroke: #00ff41;
+            stroke-width: 2.2;
+            transition: fill 0.08s ease, filter 0.08s ease;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        .mouse-btn-zone.mouse-active {
+            fill: #00ff41 !important;
+            filter: drop-shadow(0 0 14px #00ff41);
+        }
+
+        /* Sağ Hızlı Menü */
+        #vealsyxx-quick-menu {
+            position: fixed;
+            right: 24px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 12px;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 0;
+            pointer-events: auto;
+        }
+
+        #vealsyxx-quick-menu button {
+            pointer-events: auto;
+            cursor: pointer;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 2px 0;
+        }
+
+        /* Modal pencereler */
+        .cyber-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 1500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(5px);
+            padding: 16px;
+            pointer-events: auto;
+        }
+
+        .cyber-modal.hidden {
+            display: none !important;
+            pointer-events: none !important;
+        }
+
+        /* Giriş doğrulama ekranı */
+        #splash-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(2, 6, 2, 0.94);
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+        }
+
+        /* Sol Alt Müzik Oynatıcı */
+        #mini-music-player {
+            position: fixed;
+            left: 20px;
+            bottom: 20px;
+            z-index: 1100;
+            width: 320px;
+            max-width: calc(100vw - 40px);
+            pointer-events: auto;
+        }
+
+        #mini-music-player.hidden {
+            display: none !important;
+        }
+
+        /* Özel ince kaydırma çubuğu */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(2, 6, 2, 0.95); }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 255, 65, 0.4); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(0, 255, 65, 0.8); }
+    </style>
+</head>
+<body class="antialiased selection:bg-[#00ff41]/30 selection:text-white">
+
+    <!-- LAYER 0: MATRIX KOD YAĞMURU CANVAS -->
+    <canvas id="matrix-canvas"></canvas>
+
+    <!-- Köşe L-Şeklinde HUD Çerçeveleri -->
+    <div class="hud-corner top-4 left-4 border-t-2 border-l-2"></div>
+    <div class="hud-corner top-4 right-4 border-t-2 border-r-2"></div>
+    <div class="hud-corner bottom-4 left-4 border-b-2 border-l-2"></div>
+    <div class="hud-corner bottom-4 right-4 border-b-2 border-r-2"></div>
+
+    <!-- LAYER 1: SABİT CYBER HUD -->
+    <div id="fixed-cyber-hud">
+        <svg class="fixed w-[680px] h-[680px] sm:w-[760px] sm:h-[760px] opacity-60 pointer-events-none" viewBox="0 0 800 800" fill="none">
+            <g class="origin-center animate-spin-slow">
+                <circle cx="400" cy="400" r="345" stroke="#00ff41" stroke-width="1.5" stroke-dasharray="18 10 4 10" opacity="0.6" />
+                <circle cx="400" cy="400" r="325" stroke="#00ff41" stroke-width="1" stroke-dasharray="4 14" opacity="0.5" />
+            </g>
+            <g class="origin-center animate-spin-reverse-slow">
+                <circle cx="400" cy="400" r="295" stroke="#00ff41" stroke-width="2" stroke-dasharray="45 18 12 18" opacity="0.7" />
+            </g>
+            <g opacity="0.5">
+                <circle cx="400" cy="400" r="260" stroke="#00ff41" stroke-width="1.5" />
+                <ellipse cx="400" cy="400" rx="260" ry="90" stroke="#00ff41" stroke-width="1" />
+                <ellipse cx="400" cy="400" rx="260" ry="180" stroke="#00ff41" stroke-width="1" />
+                <ellipse cx="400" cy="400" rx="90" ry="260" stroke="#00ff41" stroke-width="1" />
+                <ellipse cx="400" cy="400" rx="180" ry="260" stroke="#00ff41" stroke-width="1" />
+                <line x1="140" y1="400" x2="660" y2="400" stroke="#00ff41" stroke-width="1" />
+                <line x1="400" y1="140" x2="400" y2="660" stroke="#00ff41" stroke-width="1" />
+            </g>
+        </svg>
+
+        <svg class="hidden md:block fixed bottom-6 left-6 w-52 h-52 opacity-70 pointer-events-none" viewBox="0 0 220 220" fill="none">
+            <circle cx="80" cy="140" r="56" stroke="#00ff41" stroke-width="2" opacity="0.85"/>
+            <circle cx="80" cy="140" r="38" stroke="#00ff41" stroke-width="1.2" stroke-dasharray="6 4"/>
+            <circle cx="80" cy="140" r="14" stroke="#00ff41" stroke-width="1.5"/>
+            <line x1="80" y1="140" x2="122" y2="98" stroke="#00ff41" stroke-width="2.5"/>
+            <line x1="122" y1="98" x2="210" y2="12" stroke="#00ff41" stroke-width="1.2" opacity="0.6"/>
+            <circle cx="122" cy="98" r="4" fill="#00ff41"/>
+        </svg>
+
+        <svg class="hidden md:block fixed bottom-6 right-6 w-52 h-52 opacity-70 pointer-events-none" viewBox="0 0 220 220" fill="none">
+            <circle cx="140" cy="140" r="56" stroke="#00ff41" stroke-width="2" opacity="0.85"/>
+            <circle cx="140" cy="140" r="38" stroke="#00ff41" stroke-width="1.2" stroke-dasharray="6 4"/>
+            <circle cx="140" cy="140" r="14" stroke="#00ff41" stroke-width="1.5"/>
+            <line x1="140" y1="140" x2="98" y2="98" stroke="#00ff41" stroke-width="2.5"/>
+            <line x1="98" y1="98" x2="10" y2="12" stroke="#00ff41" stroke-width="1.2" opacity="0.6"/>
+            <circle cx="98" cy="98" r="4" fill="#00ff41"/>
+        </svg>
+
+        <!-- Etkileşimli Klavye + Kıvrımlı Kablo + Fare -->
+        <div class="relative flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-1 px-4 scale-[0.76] sm:scale-95 lg:scale-100 pointer-events-none">
+            <div class="hud-keyboard-wrapper">
+                <div class="hud-keyboard rounded-xl p-3 sm:p-4 flex flex-col gap-1.5 sm:gap-2 select-none" id="hud-keyboard">
+                    <div class="flex justify-center gap-1 sm:gap-1.5">
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="1">1</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="2">2</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="3">3</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="4">4</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="5">5</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="6">6</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="7">7</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="8">8</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="9">9</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="0">0</button>
+                    </div>
+                    <div class="flex justify-center gap-1 sm:gap-1.5 pl-2">
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="Q">Q</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="W">W</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="E">E</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="R">R</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="T">T</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="Y">Y</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="U">U</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="I">I</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="O">O</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="P">P</button>
+                    </div>
+                    <div class="flex justify-center gap-1 sm:gap-1.5 pl-4">
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="A">A</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="S">S</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="D">D</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="F">F</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="G">G</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="H">H</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="J">J</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="K">K</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="L">L</button>
+                    </div>
+                    <div class="flex justify-center gap-1 sm:gap-1.5 pl-6">
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="Z">Z</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="X">X</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="C">C</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="V">V</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="B">B</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="N">N</button>
+                        <button type="button" class="cyber-key w-7 h-7 sm:w-9 sm:h-9 rounded text-[10px] sm:text-xs font-bold" data-key="M">M</button>
+                        <button type="button" class="cyber-key px-3 h-7 sm:h-9 rounded text-[10px] sm:text-xs font-bold tracking-wider" data-key="ENTER">ENTER</button>
+                    </div>
+                </div>
+            </div>
+
+            <svg class="mouse-interactive w-36 h-36 sm:w-44 sm:h-44 -ml-2 shrink-0 overflow-visible" viewBox="0 0 180 180" fill="none">
+                <path d="M 0 92 C 32 45, 78 20, 110 56" stroke="#00ff41" stroke-width="2.5" stroke-linecap="round" style="filter: drop-shadow(0 0 6px #00ff41);" />
+                <path d="M 74 100 L 146 100 C 146 142, 130 164, 110 164 C 90 164, 74 142, 74 100 Z" class="mouse-btn-zone" />
+                <path id="mouse-left-btn" d="M 74 96 C 74 68, 88 54, 108 54 L 108 96 Z" class="mouse-btn-zone" />
+                <path id="mouse-right-btn" d="M 112 54 C 132 54, 146 68, 146 96 L 112 96 Z" class="mouse-btn-zone" />
+                <rect id="mouse-wheel" x="106" y="66" width="8" height="22" rx="4" fill="#00ff41" style="filter: drop-shadow(0 0 8px #00ff41);" />
+            </svg>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- ANA EKRAN                                                  -->
+    <!-- ========================================================== -->
+    <main class="relative z-10 min-h-screen w-full flex flex-col justify-between p-6 sm:p-10 pointer-events-none">
+        <header class="flex items-center justify-between pointer-events-auto">
+            <div class="flex items-center gap-3">
+                <span class="font-mono text-lg sm:text-xl font-bold text-[#00ff41] tracking-widest drop-shadow-[0_0_10px_rgba(0,255,65,0.6)]">
+                    NEXLOADER
+                </span>
+                <span id="cloud-status-badge" class="font-mono text-[10px] px-2 py-0.5 rounded bg-[#00ff41]/10 border border-[#00ff41]/40 text-[#00ff41]">
+                    BULUT BAĞLANIYOR...
+                </span>
+            </div>
+        </header>
+
+        <div class="w-full max-w-xl flex flex-col sm:flex-row gap-4 pointer-events-auto mb-2">
+            <!-- Hakkımda -->
+            <div class="glass-matrix rounded-xl px-5 py-4 flex-1">
+                <h2 class="font-mono text-xs text-[#00ff41] tracking-widest mb-1">// HAKKIMDA</h2>
+                <p class="font-mono text-sm sm:text-base text-white/95 font-semibold">takılıyorum sg hilelere bak</p>
+            </div>
+
+            <!-- İletişim: Discord -->
+            <div class="glass-matrix rounded-xl px-5 py-4 flex items-center justify-between gap-4">
+                <div>
+                    <h2 class="font-mono text-xs text-[#00ff41] tracking-widest mb-1">// İLETİŞİM</h2>
+                    <p class="font-mono text-sm sm:text-base text-white font-bold">Discord: <span id="discord-handle" class="text-[#00ff41]">_veaxsy1</span></p>
+                </div>
+                <button type="button" onclick="window.copyDiscord()" class="px-3.5 py-2 rounded-lg bg-[#00ff41]/15 border border-[#00ff41]/50 text-[#00ff41] font-mono text-xs font-bold hover:bg-[#00ff41] hover:text-[#020602] transition-all cursor-pointer">
+                    Kopyala
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========================================================== -->
+    <!-- SAĞ HIZLI MENÜ                                             -->
+    <!-- ========================================================== -->
+    <nav id="vealsyxx-quick-menu" aria-label="Hızlı Menü">
+        <button type="button" onclick="window.closeAllModals()" class="font-mono text-xs sm:text-sm text-[#00ff41] hover:text-white transition-colors text-right">
+            Ana Menü
+        </button>
+        <button type="button" onclick="window.openModal('ticket-modal')" class="font-mono text-xs sm:text-sm text-white/85 hover:text-[#00ff41] transition-colors text-right">
+            Ticket At
+        </button>
+        <button type="button" onclick="window.openModal('suggestions-modal')" class="font-mono text-xs sm:text-sm text-white/85 hover:text-[#00ff41] transition-colors text-right">
+            Oyun Önerileri
+        </button>
+        <button type="button" onclick="window.openModal('trust-modal')" class="font-mono text-xs sm:text-sm text-white/85 hover:text-[#00ff41] transition-colors text-right">
+            Güvenilirlik
+        </button>
+        <button type="button" onclick="window.openModal('admin-modal')" class="font-mono text-xs sm:text-sm text-white/85 hover:text-[#00ff41] transition-colors text-right">
+            Admin Paneli
+        </button>
+    </nav>
+
+    <!-- ========================================================== -->
+    <!-- GİRİŞ / BOT DOĞRULAMA EKRANI (#splash-overlay)            -->
+    <!-- ========================================================== -->
+    <div id="splash-overlay">
+        <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 sm:p-7 flex flex-col gap-4 mx-4">
+            <div class="flex items-center justify-between">
+                <span class="font-mono text-base sm:text-lg font-bold text-[#00ff41] tracking-widest">NEXLOADER</span>
+                <span class="font-mono text-[11px] text-white/60">v3.1 // READY</span>
+            </div>
+
+            <p class="font-mono text-xs text-white/80 leading-relaxed">
+                sisteme giriş yapmadan önce insan oldugunu dogrula sonra hilelere bak
+            </p>
+
+            <div onclick="window.verifyHuman()" class="flex items-center gap-3 p-3.5 rounded-xl bg-[#020602] border border-[#00ff41]/40 hover:border-[#00ff41] transition-colors cursor-pointer select-none">
+                <div id="captcha-checkbox" class="w-6 h-6 rounded-md bg-[#020602] border border-[#00ff41]/70 flex items-center justify-center shrink-0 transition-colors">
+                    <div id="captcha-spinner" class="hidden w-4 h-4 border-2 border-[#00ff41] border-t-transparent rounded-full animate-spin"></div>
+                    <span id="captcha-check-icon" class="hidden text-[#020602] font-mono text-sm font-black leading-none">✓</span>
+                </div>
+                <span id="captcha-label" class="font-mono text-xs text-white/90">Bot değilim (Doğrulamak için tıkla)</span>
+            </div>
+
+            <button id="enter-site-btn" type="button" disabled onclick="window.enterSite()" class="w-full py-3 rounded-xl bg-[#00ff41]/25 text-white/40 border border-[#00ff41]/30 font-mono text-xs sm:text-sm font-bold tracking-wider transition-all cursor-not-allowed">
+                [ SİSTEME GİR ]
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- SOL ALT DÖNGÜLÜ MÜZİK OYNATICI                              -->
+    <!-- ========================================================== -->
+    <div id="mini-music-player" class="glass-matrix-strong rounded-xl p-3.5 hidden">
+        <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-[#00ff41] animate-pulse shrink-0"></span>
+                    <span id="player-counter" class="font-mono text-[11px] text-[#00ff41] font-bold">0/0 • DÖNGÜ</span>
+                </div>
+                <p id="player-track-title" class="font-mono text-xs text-white truncate mt-0.5">Müzik listesi boş</p>
+            </div>
+            <button type="button" onclick="window.closePlayerUI()" title="Oynatıcıyı Gizle" class="text-white/60 hover:text-[#00ff41] font-mono text-sm px-1 cursor-pointer">✕</button>
+        </div>
+
+        <audio id="nex-audio-player" class="w-full h-8 hidden" controls></audio>
+        <video id="nex-video-player" class="w-full max-h-28 rounded-lg bg-black border border-[#00ff41]/25 hidden mb-2" playsinline></video>
+
+        <div class="grid grid-cols-4 gap-1.5 mt-1">
+            <button type="button" onclick="window.prevTrack()" class="py-1.5 rounded bg-[#00ff41]/10 border border-[#00ff41]/30 text-[#00ff41] font-mono text-[11px] hover:bg-[#00ff41]/25 cursor-pointer">◀ Önceki</button>
+            <button type="button" onclick="window.togglePlayPause()" id="play-pause-btn" class="py-1.5 rounded bg-[#00ff41] text-[#020602] font-mono text-[11px] font-bold hover:bg-[#4dff7a] cursor-pointer">▶ Çal</button>
+            <button type="button" onclick="window.nextTrack()" class="py-1.5 rounded bg-[#00ff41]/10 border border-[#00ff41]/30 text-[#00ff41] font-mono text-[11px] hover:bg-[#00ff41]/25 cursor-pointer">Sonraki ▶</button>
+            <button type="button" onclick="window.openModal('admin-modal')" class="py-1.5 rounded bg-white/5 border border-white/15 text-white/80 font-mono text-[11px] hover:border-[#00ff41]/50 hover:text-[#00ff41] cursor-pointer">+ Ekle</button>
+        </div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- MODALLAR                                                   -->
+    <!-- ========================================================== -->
+    <div id="ticket-modal" class="cyber-modal hidden" onclick="if(event.target === this) window.closeAllModals()">
+        <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-mono text-sm font-bold text-[#00ff41] tracking-wider">// TICKET OLUŞTUR</h3>
+                <button type="button" onclick="window.closeAllModals()" class="text-white/60 hover:text-[#00ff41] font-mono text-sm cursor-pointer">✕</button>
+            </div>
+            <p class="font-mono text-xs text-white/75">Sorununu veya talebini yaz, yerel kaydına eklensin.</p>
+            <input id="ticket-user" type="text" placeholder="Kullanıcı adın veya Discord" class="w-full px-3.5 py-2.5 rounded-xl bg-[#020602] border border-[#00ff41]/35 font-mono text-xs text-white focus:outline-none focus:border-[#00ff41]">
+            <textarea id="ticket-msg" rows="3" placeholder="Mesajını yaz..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#020602] border border-[#00ff41]/35 font-mono text-xs text-white focus:outline-none focus:border-[#00ff41]"></textarea>
+            <button type="button" onclick="window.submitTicket()" class="w-full py-2.5 rounded-xl bg-[#00ff41] text-[#020602] font-mono text-xs font-bold hover:bg-[#4dff7a] transition-colors cursor-pointer">GÖNDER</button>
+            <div id="ticket-status" class="font-mono text-xs text-[#00ff41] min-h-[1rem]"></div>
+        </div>
+    </div>
+
+    <div id="suggestions-modal" class="cyber-modal hidden" onclick="if(event.target === this) window.closeAllModals()">
+        <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-mono text-sm font-bold text-[#00ff41] tracking-wider">// OYUN ÖNERİLERİ</h3>
+                <button type="button" onclick="window.closeAllModals()" class="text-white/60 hover:text-[#00ff41] font-mono text-sm cursor-pointer">✕</button>
+            </div>
+            <div class="flex gap-2">
+                <input id="suggestion-input" type="text" placeholder="Oyun adı öner..." onkeydown="if(event.key === 'Enter') window.addSuggestion()" class="flex-1 px-3.5 py-2 rounded-xl bg-[#020602] border border-[#00ff41]/35 font-mono text-xs text-white focus:outline-none focus:border-[#00ff41]">
+                <button type="button" onclick="window.addSuggestion()" class="px-4 py-2 rounded-xl bg-[#00ff41] text-[#020602] font-mono text-xs font-bold hover:bg-[#4dff7a] cursor-pointer">EKLE</button>
+            </div>
+            <ul id="suggestions-list" class="flex flex-col gap-2 max-h-48 overflow-y-auto font-mono text-xs text-white/90"></ul>
+        </div>
+    </div>
+
+    <div id="trust-modal" class="cyber-modal hidden" onclick="if(event.target === this) window.closeAllModals()">
+        <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <h3 class="font-mono text-sm font-bold text-[#00ff41] tracking-wider">// GÜVENİLİRLİK</h3>
+                <button type="button" onclick="window.closeAllModals()" class="text-white/60 hover:text-[#00ff41] font-mono text-sm cursor-pointer">✕</button>
+            </div>
+            <p class="font-mono text-xs text-white/80 leading-relaxed">
+                • İletişim: Discord <span class="text-[#00ff41]">_veaxsy1</span><br>
+                • Yayın: GitHub Pages (<span class="text-[#00ff41]">vealsyxx.github.io/nexloader</span>)<br>
+                • Veri: Tarayıcı yerel depolama (localStorage)
+            </p>
+
+            <!-- Güvenilirlik Yorum Ekleme Formu -->
+            <div class="border-t border-[#00ff41]/25 pt-3 flex flex-col gap-2">
+                <span class="font-mono text-[11px] text-[#00ff41] tracking-wider">// KULLANICI YORUMLARI</span>
+                <input id="trust-author-input" type="text" placeholder="Adın veya Discord..." class="w-full px-3 py-2 rounded-xl bg-[#020602] border border-[#00ff41]/35 font-mono text-xs text-white focus:outline-none focus:border-[#00ff41]">
+                <div class="flex gap-2">
+                    <input id="trust-comment-input" type="text" placeholder="Güvenilirlik yorumu yaz..." onkeydown="if(event.key === 'Enter') window.addTrustComment()" class="flex-1 px-3 py-2 rounded-xl bg-[#020602] border border-[#00ff41]/35 font-mono text-xs text-white focus:outline-none focus:border-[#00ff41]">
+                    <button type="button" onclick="window.addTrustComment()" class="px-4 py-2 rounded-xl bg-[#00ff41] text-[#020602] font-mono text-xs font-bold hover:bg-[#4dff7a] cursor-pointer">YAZ</button>
+                </div>
+            </div>
+
+            <!-- Kayıtlı Yorumlar Listesi -->
+            <ul id="trust-comments-list" class="flex flex-col gap-2 max-h-40 overflow-y-auto font-mono text-xs text-white/90 mt-1"></ul>
+        </div>
+    </div>
+
+    <div id="admin-modal" class="cyber-modal hidden" onclick="if(event.target === this) window.closeAllModals()">
+        <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-mono text-sm font-bold text-[#00ff41] tracking-wider">// ADMIN PANELİ & MÜZİK</h3>
+                <button type="button" onclick="window.closeAllModals()" class="text-white/60 hover:text-[#00ff41] font-mono text-sm cursor-pointer">✕</button>
+            </div>
+
+            <!-- Şifre Giriş Ekranı -->
+            <div id="admin-auth-box" class="flex flex-col gap-3">
+                <p class="font-mono text-xs text-white/75">Admin paneline erişmek için şifreyi gir:</p>
+                <input id="admin-password-input" type="password" placeholder="Admin şifresi..." onkeydown="if(event.key === 'Enter') window.unlockAdminPanel()" class="w-full px-3.5 py-2.5 rounded-xl bg-[#020602] border border-[#00ff41]/35 font-mono text-xs text-white focus:outline-none focus:border-[#00ff41]">
+                <button type="button" onclick="window.unlockAdminPanel()" class="w-full py-2.5 rounded-xl bg-[#00ff41] text-[#020602] font-mono text-xs font-bold hover:bg-[#4dff7a] transition-colors cursor-pointer">GİRİŞ YAP</button>
+                <div id="admin-auth-error" class="font-mono text-xs text-red-400 min-h-[1rem]"></div>
+            </div>
+
+            <!-- Şifre Doğrulandıktan Sonra Açılan İçerik -->
+            <div id="admin-panel-content" class="hidden flex-col gap-4">
+                <p class="font-mono text-xs text-white/75">Bilgisayarından ses veya video dosyası seçerek oynatıcıya ekleyebilirsin:</p>
+                <input id="media-file-input" type="file" accept="audio/*,video/*" multiple onchange="window.handleMediaUpload(event)" class="w-full text-xs font-mono text-white/80 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#00ff41]/50 file:bg-[#00ff41]/15 file:text-[#00ff41] file:font-mono file:text-xs hover:file:bg-[#00ff41] hover:file:text-[#020602] cursor-pointer">
+                <div id="admin-feedback" class="font-mono text-xs text-[#00ff41] min-h-[1rem]"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bildirim Kutusu (Toast) -->
+    <div id="cyber-toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[2500] hidden glass-matrix-strong px-4 py-2.5 rounded-xl font-mono text-xs text-[#00ff41] shadow-lg"></div>
+
+    <!-- ========================================================== -->
+    <!-- ANA İSTEMCİ BETİĞİ                                         -->
+    <!-- ========================================================== -->
+    <script>
+        (function () {
+            'use strict';
+
+            // Uygulama durumu
+            let isHumanVerified = false;
+            let isAdminAuthenticated = false;
+            const ADMIN_PASSCODE = 'yargamedinyorganedin78877887';
+            let playlist = [];
+            let currentTrackIndex = -1;
+
+            // Geçici bildirim kutusu gösterir
+            function showToast(message) {
+                try {
+                    const toast = document.getElementById('cyber-toast');
+                    if (!toast) return;
+                    toast.textContent = message;
+                    toast.classList.remove('hidden');
+                    clearTimeout(toast._timer);
+                    toast._timer = setTimeout(() => {
+                        toast.classList.add('hidden');
+                    }, 2400);
+                } catch (err) {
+                    // Bildirim hatası ana akışı durdurmaz
+                }
+            }
+
+            // Bot değilim doğrulamasını başlatır ve tamamlar
+            window.verifyHuman = function () {
+                if (isHumanVerified) return;
+
+                const spinner = document.getElementById('captcha-spinner');
+                const checkIcon = document.getElementById('captcha-check-icon');
+                const checkbox = document.getElementById('captcha-checkbox');
+                const label = document.getElementById('captcha-label');
+                const enterBtn = document.getElementById('enter-site-btn');
+
+                if (spinner) spinner.classList.remove('hidden');
+                if (label) label.textContent = 'Doğrulanıyor...';
+
+                setTimeout(() => {
+                    isHumanVerified = true;
+                    if (spinner) spinner.classList.add('hidden');
+                    if (checkbox) {
+                        checkbox.classList.remove('bg-[#020602]');
+                        checkbox.classList.add('bg-[#00ff41]', 'border-[#00ff41]');
+                    }
+                    if (checkIcon) checkIcon.classList.remove('hidden');
+                    if (label) label.textContent = 'İnsan doğrulaması tamamlandı';
+
+                    if (enterBtn) {
+                        enterBtn.disabled = false;
+                        enterBtn.classList.remove('bg-[#00ff41]/25', 'text-white/40', 'border-[#00ff41]/30', 'cursor-not-allowed');
+                        enterBtn.classList.add('bg-[#00ff41]', 'text-[#020602]', 'border-[#00ff41]', 'hover:bg-[#4dff7a]', 'cursor-pointer', 'shadow-[0_0_18px_rgba(0,255,65,0.45)]');
+                    }
+                }, 400);
+            };
+
+            // Doğrulama ekranını kapatıp ana ekrana geçirir
+            window.enterSite = function () {
+                if (!isHumanVerified) return;
+                const overlay = document.getElementById('splash-overlay');
+                const player = document.getElementById('mini-music-player');
+                if (overlay) overlay.style.display = 'none';
+                if (player) player.classList.remove('hidden');
+                updatePlayerUI();
+                showToast('Sisteme giriş yapıldı');
+            };
+
+            // Belirtilen modalı açar ve ilgili listeleri günceller
+            window.openModal = function (modalId) {
+                window.closeAllModals();
+                const modal = document.getElementById(modalId);
+                if (modal) modal.classList.remove('hidden');
+
+                if (modalId === 'suggestions-modal') {
+                    renderSuggestions();
+                } else if (modalId === 'trust-modal') {
+                    renderTrustComments();
+                } else if (modalId === 'admin-modal') {
+                    syncAdminPanelView();
+                }
+            };
+
+            // Admin şifre kutusu ile panel içeriği arasındaki görünümü senkronize eder
+            function syncAdminPanelView() {
+                const authBox = document.getElementById('admin-auth-box');
+                const panelContent = document.getElementById('admin-panel-content');
+                const passInput = document.getElementById('admin-password-input');
+                const errorEl = document.getElementById('admin-auth-error');
+
+                if (isAdminAuthenticated) {
+                    if (authBox) authBox.classList.add('hidden');
+                    if (panelContent) {
+                        panelContent.classList.remove('hidden');
+                        panelContent.classList.add('flex');
+                    }
+                } else {
+                    if (authBox) authBox.classList.remove('hidden');
+                    if (panelContent) {
+                        panelContent.classList.add('hidden');
+                        panelContent.classList.remove('flex');
+                    }
+                    if (errorEl) errorEl.textContent = '';
+                    if (passInput) {
+                        passInput.value = '';
+                        setTimeout(() => passInput.focus(), 50);
+                    }
+                }
+            }
+
+            // Admin şifresini doğrular
+            window.unlockAdminPanel = function () {
+                const passInput = document.getElementById('admin-password-input');
+                const errorEl = document.getElementById('admin-auth-error');
+                const entered = passInput ? passInput.value : '';
+
+                if (entered === ADMIN_PASSCODE) {
+                    isAdminAuthenticated = true;
+                    if (errorEl) errorEl.textContent = '';
+                    syncAdminPanelView();
+                    showToast('Admin paneli açıldı');
+                } else {
+                    if (errorEl) errorEl.textContent = 'siktirgit burdan';
+                }
+            };
+
+            // Tüm açık modalları kapatır
+            window.closeAllModals = function () {
+                document.querySelectorAll('.cyber-modal').forEach((modal) => {
+                    modal.classList.add('hidden');
+                });
+            };
+
+            // Discord kullanıcı adını panoya kopyalar
+            window.copyDiscord = function () {
+                const handleEl = document.getElementById('discord-handle');
+                const text = handleEl ? handleEl.textContent.trim() : '_veaxsy1';
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).catch(() => {});
+                    }
+                    const tempInput = document.createElement('textarea');
+                    tempInput.value = text;
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                    showToast('Discord kopyalandı: ' + text);
+                } catch (err) {
+                    showToast('Discord: ' + text);
+                }
+            };
+
+            // Ticket kaydını localStorage'a ekler
+            window.submitTicket = function () {
+                const userInput = document.getElementById('ticket-user');
+                const msgInput = document.getElementById('ticket-msg');
+                const statusEl = document.getElementById('ticket-status');
+
+                const user = userInput ? userInput.value.trim() : '';
+                const msg = msgInput ? msgInput.value.trim() : '';
+
+                if (!msg) {
+                    if (statusEl) statusEl.textContent = 'Lütfen bir mesaj yaz.';
+                    return;
+                }
+
+                try {
+                    const existing = JSON.parse(localStorage.getItem('nexloader_tickets') || '[]');
+                    existing.push({
+                        user: user || 'Anonim',
+                        message: msg,
+                        date: new Date().toISOString()
+                    });
+                    localStorage.setItem('nexloader_tickets', JSON.stringify(existing));
+                    if (userInput) userInput.value = '';
+                    if (msgInput) msgInput.value = '';
+                    if (statusEl) statusEl.textContent = 'Ticket kaydedildi.';
+                    showToast('Ticket kaydedildi');
+                } catch (err) {
+                    if (statusEl) statusEl.textContent = 'Kayıt sırasında hata oluştu.';
+                }
+            };
+
+            // Oyun önerilerini okur ve listeler
+            function getSuggestions() {
+                try {
+                    return JSON.parse(localStorage.getItem('nexloader_suggestions') || '[]');
+                } catch (err) {
+                    return [];
+                }
+            }
+
+            function renderSuggestions() {
+                const listEl = document.getElementById('suggestions-list');
+                if (!listEl) return;
+                const items = getSuggestions();
+                listEl.innerHTML = '';
+
+                if (items.length === 0) {
+                    const emptyLi = document.createElement('li');
+                    emptyLi.className = 'text-white/50';
+                    emptyLi.textContent = 'Henüz öneri eklenmemiş.';
+                    listEl.appendChild(emptyLi);
+                    return;
+                }
+
+                items.forEach((item) => {
+                    const li = document.createElement('li');
+                    li.className = 'px-3 py-2 rounded-lg bg-[#020602] border border-[#00ff41]/25 text-[#00ff41]';
+                    li.textContent = '• ' + item;
+                    listEl.appendChild(li);
+                });
+            }
+
+            window.addSuggestion = function () {
+                const input = document.getElementById('suggestion-input');
+                if (!input) return;
+                const value = input.value.trim();
+                if (!value) return;
+
+                try {
+                    const items = getSuggestions();
+                    items.unshift(value);
+                    localStorage.setItem('nexloader_suggestions', JSON.stringify(items));
+                    input.value = '';
+                    renderSuggestions();
+                    showToast('Öneri eklendi');
+                } catch (err) {
+                    showToast('Öneri kaydedilemedi');
+                }
+            };
+
+            // Güvenilirlik yorumlarını okur, listeler ve ekler
+            function getTrustComments() {
+                try {
+                    return JSON.parse(localStorage.getItem('nexloader_trust_comments') || '[]');
+                } catch (err) {
+                    return [];
+                }
+            }
+
+            function renderTrustComments() {
+                const listEl = document.getElementById('trust-comments-list');
+                if (!listEl) return;
+                const comments = getTrustComments();
+                listEl.innerHTML = '';
+
+                if (comments.length === 0) {
+                    const emptyLi = document.createElement('li');
+                    emptyLi.className = 'text-white/50';
+                    emptyLi.textContent = 'Henüz yorum yok, ilk yorumu sen yaz.';
+                    listEl.appendChild(emptyLi);
+                    return;
+                }
+
+                comments.forEach((entry) => {
+                    const li = document.createElement('li');
+                    li.className = 'px-3 py-2 rounded-lg bg-[#020602] border border-[#00ff41]/25';
+
+                    const authorSpan = document.createElement('span');
+                    authorSpan.className = 'text-[#00ff41] font-bold';
+                    authorSpan.textContent = (entry.author || 'Anonim') + ': ';
+
+                    const textSpan = document.createElement('span');
+                    textSpan.className = 'text-white/90';
+                    textSpan.textContent = entry.text;
+
+                    li.appendChild(authorSpan);
+                    li.appendChild(textSpan);
+                    listEl.appendChild(li);
+                });
+            }
+
+            window.addTrustComment = function () {
+                const authorInput = document.getElementById('trust-author-input');
+                const commentInput = document.getElementById('trust-comment-input');
+                if (!commentInput) return;
+
+                const author = authorInput ? authorInput.value.trim() : '';
+                const text = commentInput.value.trim();
+                if (!text) {
+                    showToast('Önce yorum yaz');
+                    return;
+                }
+
+                try {
+                    const comments = getTrustComments();
+                    comments.unshift({
+                        author: author || 'Anonim',
+                        text: text,
+                        date: new Date().toISOString()
+                    });
+                    localStorage.setItem('nexloader_trust_comments', JSON.stringify(comments));
+                    commentInput.value = '';
+                    renderTrustComments();
+                    showToast('Yorum eklendi');
+                } catch (err) {
+                    showToast('Yorum kaydedilemedi');
+                }
+            };
+
+            // Ses / video oynatıcı arayüzü ve kontrol fonksiyonları
+            function updatePlayerUI() {
+                const counterEl = document.getElementById('player-counter');
+                const titleEl = document.getElementById('player-track-title');
+                const playPauseBtn = document.getElementById('play-pause-btn');
+                const audioEl = document.getElementById('nex-audio-player');
+                const videoEl = document.getElementById('nex-video-player');
+
+                if (counterEl) {
+                    const currentNum = playlist.length > 0 && currentTrackIndex >= 0 ? currentTrackIndex + 1 : 0;
+                    counterEl.textContent = `${currentNum}/${playlist.length} • DÖNGÜ`;
+                }
+
+                if (playlist.length === 0 || currentTrackIndex < 0) {
+                    if (titleEl) titleEl.textContent = 'Müzik listesi boş';
+                    if (playPauseBtn) playPauseBtn.textContent = '▶ Çal';
+                    if (audioEl) {
+                        audioEl.pause();
+                        audioEl.classList.add('hidden');
+                    }
+                    if (videoEl) {
+                        videoEl.pause();
+                        videoEl.classList.add('hidden');
+                    }
+                    return;
+                }
+
+                const track = playlist[currentTrackIndex];
+                if (titleEl) titleEl.textContent = track.name;
+
+                if (track.isVideo) {
+                    if (audioEl) {
+                        audioEl.pause();
+                        audioEl.classList.add('hidden');
+                    }
+                    if (videoEl) {
+                        videoEl.classList.remove('hidden');
+                        if (videoEl.src !== track.url) {
+                            videoEl.src = track.url;
+                        }
+                        videoEl.loop = true;
+                        videoEl.play().catch(() => {});
+                        if (playPauseBtn) playPauseBtn.textContent = videoEl.paused ? '▶ Çal' : '❚❚ Dur';
+                    }
+                } else {
+                    if (videoEl) {
+                        videoEl.pause();
+                        videoEl.classList.add('hidden');
+                    }
+                    if (audioEl) {
+                        audioEl.classList.remove('hidden');
+                        if (audioEl.src !== track.url) {
+                            audioEl.src = track.url;
+                        }
+                        audioEl.loop = true;
+                        audioEl.play().catch(() => {});
+                        if (playPauseBtn) playPauseBtn.textContent = audioEl.paused ? '▶ Çal' : '❚❚ Dur';
+                    }
+                }
+            }
+
+            window.handleMediaUpload = function (event) {
+                const files = event.target && event.target.files ? Array.from(event.target.files) : [];
+                const feedback = document.getElementById('admin-feedback');
+                if (files.length === 0) return;
+
+                files.forEach((file) => {
+                    const url = URL.createObjectURL(file);
+                    playlist.push({
+                        name: file.name,
+                        url: url,
+                        isVideo: file.type.startsWith('video/')
+                    });
+                });
+
+                if (currentTrackIndex === -1 && playlist.length > 0) {
+                    currentTrackIndex = 0;
+                }
+
+                updatePlayerUI();
+                if (feedback) feedback.textContent = `${files.length} dosya oynatıcıya eklendi.`;
+                showToast(`${files.length} medya eklendi`);
+            };
+
+            window.togglePlayPause = function () {
+                if (playlist.length === 0 || currentTrackIndex < 0) {
+                    showToast('Önce + Ekle ile dosya seç');
+                    return;
+                }
+                const track = playlist[currentTrackIndex];
+                const mediaEl = track.isVideo
+                    ? document.getElementById('nex-video-player')
+                    : document.getElementById('nex-audio-player');
+                const playPauseBtn = document.getElementById('play-pause-btn');
+
+                if (!mediaEl) return;
+                if (mediaEl.paused) {
+                    mediaEl.play().catch(() => {});
+                    if (playPauseBtn) playPauseBtn.textContent = '❚❚ Dur';
+                } else {
+                    mediaEl.pause();
+                    if (playPauseBtn) playPauseBtn.textContent = '▶ Çal';
+                }
+            };
+
+            window.nextTrack = function () {
+                if (playlist.length === 0) return;
+                currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+                updatePlayerUI();
+            };
+
+            window.prevTrack = function () {
+                if (playlist.length === 0) return;
+                currentTrackIndex = (currentTrackIndex - 1 + playlist.length) % playlist.length;
+                updatePlayerUI();
+            };
+
+            window.closePlayerUI = function () {
+                const player = document.getElementById('mini-music-player');
+                if (player) player.classList.add('hidden');
+            };
+
+            // Klavye ve fare HUD görsel geri bildirimleri
+            function initHudInteractions() {
+                document.querySelectorAll('.cyber-key').forEach((btn) => {
+                    btn.addEventListener('mousedown', () => btn.classList.add('key-active'));
+                    btn.addEventListener('mouseup', () => btn.classList.remove('key-active'));
+                    btn.addEventListener('mouseleave', () => btn.classList.remove('key-active'));
+                    btn.addEventListener('touchstart', () => btn.classList.add('key-active'), { passive: true });
+                    btn.addEventListener('touchend', () => btn.classList.remove('key-active'));
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    const pressed = (e.key || '').toUpperCase();
+                    document.querySelectorAll('.cyber-key').forEach((btn) => {
+                        const target = btn.getAttribute('data-key');
+                        if (target === pressed || (pressed === 'ENTER' && target === 'ENTER')) {
+                            btn.classList.add('key-active');
+                        }
+                    });
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    const released = (e.key || '').toUpperCase();
+                    document.querySelectorAll('.cyber-key').forEach((btn) => {
+                        const target = btn.getAttribute('data-key');
+                        if (target === released || (released === 'ENTER' && target === 'ENTER')) {
+                            btn.classList.remove('key-active');
+                        }
+                    });
+                });
+
+                const leftBtn = document.getElementById('mouse-left-btn');
+                const rightBtn = document.getElementById('mouse-right-btn');
+                window.addEventListener('mousedown', (e) => {
+                    if (e.button === 0 && leftBtn) leftBtn.classList.add('mouse-active');
+                    if (e.button === 2 && rightBtn) rightBtn.classList.add('mouse-active');
+                });
+                window.addEventListener('mouseup', (e) => {
+                    if (e.button === 0 && leftBtn) leftBtn.classList.remove('mouse-active');
+                    if (e.button === 2 && rightBtn) rightBtn.classList.remove('mouse-active');
+                });
+            }
+
+            // Matrix kod yağmuru animasyonu
+            function initMatrixRain() {
+                try {
+                    const canvas = document.getElementById('matrix-canvas');
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return;
+
+                    const chars = '01NEXLOADER<>[]{}*#@$%&';
+                    const fontSize = 14;
+                    let columns = 0;
+                    let drops = [];
+
+                    function resizeCanvas() {
+                        canvas.width = window.innerWidth;
+                        canvas.height = window.innerHeight;
+                        columns = Math.max(1, Math.floor(canvas.width / fontSize));
+                        drops = Array.from({ length: columns }, () => Math.random() * -50);
+                    }
+
+                    resizeCanvas();
+                    window.addEventListener('resize', resizeCanvas);
+
+                    function draw() {
+                        ctx.fillStyle = 'rgba(2, 6, 2, 0.08)';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.fillStyle = '#00ff41';
+                        ctx.font = `${fontSize}px "Share Tech Mono", monospace`;
+
+                        for (let i = 0; i < drops.length; i++) {
+                            const text = chars.charAt(Math.floor(Math.random() * chars.length));
+                            const x = i * fontSize;
+                            const y = drops[i] * fontSize;
+                            ctx.fillText(text, x, y);
+
+                            if (y > canvas.height && Math.random() > 0.975) {
+                                drops[i] = 0;
+                            }
+                            // Matrix yağmur hızı daha sakin ve yavaş akış için düşürüldü
+                            drops[i] += 0.16;
+                        }
+                        requestAnimationFrame(draw);
+                    }
+
+                    requestAnimationFrame(draw);
+                } catch (err) {
+                    // Canvas hatası sayfa işlevselliğini engellemez
+                }
+            }
+
+            // Başlangıç kurulumu
+            document.addEventListener('DOMContentLoaded', () => {
+                const badge = document.getElementById('cloud-status-badge');
+                if (badge) {
+                    badge.textContent = 'HAZIR // LOCAL SYNC';
+                }
+                initHudInteractions();
+                initMatrixRain();
+            });
+        })();
+    </script>
+</body>
+</html>
