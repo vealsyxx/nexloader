@@ -564,9 +564,10 @@
             <!-- Şifre Doğrulandıktan Sonra Açılan İçerik -->
             <p id="admin-lock" class="font-mono text-xs text-white/75">Müziği değiştirmek için admin hesabıyla giriş yapmalısın.</p>
             <div id="admin-panel-content" class="hidden flex-col gap-4">
-                <p class="font-mono text-xs text-white/75">Bilgisayarından ses veya video dosyası seçerek oynatıcıya ekleyebilirsin:</p>
-                <input id="media-file-input" type="file" accept="audio/mpeg" multiple onchange="window.handleMediaUpload(event)" class="w-full text-xs font-mono text-white/80 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#00ff41]/50 file:bg-[#00ff41]/15 file:text-[#00ff41] file:font-mono file:text-xs hover:file:bg-[#00ff41] hover:file:text-[#020602] cursor-pointer">
+                <p class="font-mono text-xs text-white/75">MP3 veya MP4 seç (Ctrl ile istediğin kadar seçebilirsin):</p>
+                <input id="media-file-input" type="file" accept=".mp3,.mp4,audio/mpeg,video/mp4" multiple onchange="window.handleMediaUpload(event)" class="w-full text-xs font-mono text-white/80 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#00ff41]/50 file:bg-[#00ff41]/15 file:text-[#00ff41] file:font-mono file:text-xs hover:file:bg-[#00ff41] hover:file:text-[#020602] cursor-pointer">
                 <div id="admin-feedback" class="font-mono text-xs text-[#00ff41] min-h-[1rem]"></div>
+                <ul id="track-list" class="font-mono text-xs text-white"></ul>
             </div>
         </div>
     </div>
@@ -1158,29 +1159,41 @@
     const i = $('ticket-msg');
     if (await send('ticket', $('ticket-user').value.trim(), i.value.trim())) i.value = '';
   };
-  // Müzik listesi: herkes dinler, yalnızca admin yükler (kural sunucuda)
+  // Müzik listesi: herkes dinler, yalnızca admin yükler ve siler (kural sunucuda)
   async function loadTracks() {
-    const { data, error } = await db.storage.from('muzik').list('', { limit: 100, sortBy: { column: 'name', order: 'asc' } });
-    if (error) return console.warn('Müzik listesi alınamadı', error.message);
-    window.setTracks(data.filter(f => /\.mp3$/i.test(f.name)).map(f => ({
-      name: f.name.replace(/^\d+-/, ''),
-      url: db.storage.from('muzik').getPublicUrl(f.name).data.publicUrl,
-      isVideo: false
+    const all = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data, error } = await db.storage.from('muzik').list('', { limit: 100, offset, sortBy: { column: 'name', order: 'asc' } });
+      if (error) return console.warn('Müzik listesi alınamadı', error.message);
+      all.push(...data);
+      if (data.length < 100) break;
+    }
+    window.setTracks(all.filter(f => /\.(mp3|mp4)$/i.test(f.name)).map(f => ({
+      file: f.name,
+      name: f.name.replace(/^\d+-/, '').replace(/\.(mp3|mp4)$/i, ''),
+      isVideo: /\.mp4$/i.test(f.name),
+      url: db.storage.from('muzik').getPublicUrl(f.name).data.publicUrl
     })));
   }
-  loadTracks();
+  window.reloadTracks = loadTracks;
   window.handleMediaUpload = async e => {
     const files = [...e.target.files];
     if (!files.length) return;
-    let ok = 0;
+    const failed = [];
     for (const [n, file] of files.entries()) {
-      const clean = file.name.replace(/\.mp3$/i, '').normalize('NFD').replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 60) || 'muzik';
+      const video = /\.mp4$/i.test(file.name);
+      const clean = file.name.replace(/\.(mp3|mp4)$/i, '').replace(/ı/g, 'i').normalize('NFD').replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 60) || 'muzik';
       $('admin-feedback').textContent = `Yükleniyor ${n + 1}/${files.length}...`;
-      const { error } = await db.storage.from('muzik').upload(`${Date.now()}-${clean}.mp3`, file, { contentType: 'audio/mpeg' });
-      if (!error) ok++;
+      const { error } = await db.storage.from('muzik').upload(`${Date.now()}-${clean}.${video ? 'mp4' : 'mp3'}`, file, { contentType: video ? 'video/mp4' : 'audio/mpeg' });
+      if (error) failed.push(file.name + ' (' + error.message + ')');
     }
-    $('admin-feedback').textContent = `${ok}/${files.length} müzik yüklendi.`;
+    $('admin-feedback').textContent = `${files.length - failed.length}/${files.length} yüklendi.` + (failed.length ? ' Olmayan: ' + failed.join(', ') : '');
     e.target.value = '';
+    loadTracks();
+  };
+  window.deleteTrack = async file => {
+    const { error } = await db.storage.from('muzik').remove([file]);
+    $('admin-feedback').textContent = error ? 'Silinemedi: ' + error.message : 'Silindi.';
     loadTracks();
   };
   db.auth.onAuthStateChange((_, s) => {
@@ -1192,13 +1205,103 @@
   });
 })();
 </script>
+<style>
+  #mini-music-player { display: none !important; }
+  #np { position: fixed; left: 12px; bottom: 12px; width: 240px; z-index: 60; padding: 10px; border-radius: 14px;
+        background: rgba(2,10,2,.94); border: 1px solid rgba(0,255,65,.4); color: #00ff41; font: 11px 'Share Tech Mono', monospace; }
+  #np.hidden { display: none; }
+  #np-screen { position: relative; height: 130px; background: #000; border-radius: 8px; overflow: hidden; cursor: pointer; margin-bottom: 8px; }
+  #np-video { width: 100%; height: 100%; object-fit: contain; }
+  #np-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 44px; }
+  #np-hint { position: absolute; inset: auto 0 0 0; text-align: center; padding: 3px; background: rgba(0,0,0,.7); opacity: 0; }
+  #np-screen:hover #np-hint { opacity: 1; }
+  #np.big { inset: 0; width: auto; z-index: 2300; border-radius: 0; display: flex; flex-direction: column; justify-content: center; }
+  #np.big #np-screen { flex: 1; height: auto; cursor: default; }
+  #np.big #np-hint { display: none; }
+  #np-back { display: none; }
+  #np.big #np-back { display: block; margin-bottom: 8px; }
+  #np button { border: 1px solid rgba(0,255,65,.4); border-radius: 6px; padding: 5px 8px; cursor: pointer; color: #00ff41; }
+  #np-vol { flex: 1; min-width: 0; accent-color: #00ff41; }
+  body:not(.admin) .np-admin { display: none !important; }
+  #track-list { max-height: 220px; overflow-y: auto; }
+</style>
+<div id="np" class="hidden">
+  <button id="np-back" type="button">← Menüye dön</button>
+  <div id="np-screen">
+    <video id="np-video" playsinline></video>
+    <div id="np-note">♪</div>
+    <div id="np-hint">Büyütmek için tıkla</div>
+  </div>
+  <div class="np-admin" id="np-title" style="margin-bottom:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Müzik yok</div>
+  <div class="np-admin" style="display:flex;gap:4px;margin-bottom:6px">
+    <button id="np-prev" type="button">⏮</button>
+    <button id="np-play" type="button" style="flex:1">▶ Çal</button>
+    <button id="np-next" type="button">⏭</button>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button id="np-mute" type="button">🔊</button>
+    <input id="np-vol" type="range" min="0" max="1" step="0.05" value="0.7">
+  </div>
+</div>
 <script>
-    // Başlangıç sesi; tarayıcı ilk denemeyi engellerse sonraki tıklamada çalar
-    (function () {
-        const a = document.getElementById('nex-audio-player');
-        a.volume = 0.7;
-        document.addEventListener('click', () => { if (!document.body.classList.contains('admin') && a.src && a.paused) a.play().catch(() => {}); });
-    })();
+(function () {
+  const $ = id => document.getElementById(id);
+  const v = $('np-video');
+  let list = [], at = 0, entered = false;
+  v.volume = 0.7;
+  const play = () => { if (entered && v.src) v.play().catch(() => {}); };
+  function load(i) {
+    if (!list.length) { v.removeAttribute('src'); v.load(); $('np-title').textContent = 'Müzik yok'; $('np-note').style.display = ''; return draw(); }
+    at = (i + list.length) % list.length;
+    v.src = list[at].url;
+    $('np-title').textContent = (at + 1) + '/' + list.length + ' • ' + list[at].name;
+    $('np-note').style.display = list[at].isVideo ? 'none' : '';
+    draw(); play();
+  }
+  function draw() {
+    const ul = $('track-list');
+    if (!ul) return;
+    ul.replaceChildren(...list.map((t, i) => {
+      const li = document.createElement('li');
+      li.style.cssText = 'display:flex;gap:6px;padding:4px 0' + (i === at ? ';color:#00ff41' : '');
+      const name = document.createElement('button');
+      name.type = 'button'; name.textContent = (i + 1) + '. ' + t.name; name.style.cssText = 'flex:1;text-align:left';
+      name.onclick = () => load(i);
+      const del = document.createElement('button');
+      del.type = 'button'; del.textContent = 'Sil';
+      del.onclick = () => { if (del.textContent === 'Sil') del.textContent = 'Emin misin?'; else window.deleteTrack(t.file); };
+      li.append(name, del);
+      return li;
+    }));
+  }
+  window.setTracks = tracks => {
+    const current = list[at] && list[at].file;
+    list = tracks;
+    const keep = list.findIndex(t => t.file === current);
+    if (keep >= 0) { at = keep; $('np-title').textContent = (at + 1) + '/' + list.length + ' • ' + list[at].name; draw(); } else load(0);
+  };
+  v.onended = () => load(at + 1);
+  v.onplay = () => { $('np-play').textContent = '❚❚ Dur'; };
+  v.onpause = () => { $('np-play').textContent = '▶ Çal'; };
+  let stopped = false;
+  $('np-play').onclick = () => { stopped = !v.paused; if (v.paused) v.play().catch(() => {}); else v.pause(); };
+  $('np-prev').onclick = () => load(at - 1);
+  $('np-next').onclick = () => load(at + 1);
+  $('np-vol').oninput = e => { v.volume = e.target.value; v.muted = false; $('np-mute').textContent = '🔊'; };
+  $('np-mute').onclick = () => { v.muted = !v.muted; $('np-mute').textContent = v.muted ? '🔇' : '🔊'; };
+  $('np-screen').onclick = () => { $('np').classList.add('big'); play(); };
+  $('np-back').onclick = () => $('np').classList.remove('big');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('np').classList.remove('big'); });
+  document.addEventListener('click', e => { if (!stopped && v.paused && !e.target.closest('#np-play')) play(); });
+  if (window.reloadTracks) window.reloadTracks();
+  const enter = window.enterSite;
+  window.enterSite = function () {
+    entered = true;
+    $('np').classList.remove('hidden');
+    play();
+    return enter();
+  };
+})();
 </script>
 </body>
 </html>
