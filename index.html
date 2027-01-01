@@ -248,6 +248,15 @@
         const SUPABASE_KEY = 'sb_publishable_t0FTO9v0v477wPj7uOeO8g_e1CH5C9p';
         window.MUZIK_URL = SUPABASE_URL + '/storage/v1/object/public/muzik/site.mp3';
     </script>
+<style>
+        /* Müzik listesi ve ekleme düğmeleri yalnızca adminde görünür */
+        body:not(.admin) [onclick*="'admin-modal'"],
+        body:not(.admin) #player-counter,
+        body:not(.admin) #player-track-title,
+        body:not(.admin) #nex-audio-player,
+        body:not(.admin) #player-buttons,
+        body:not(.admin) [onclick="window.closePlayerUI()"] { display: none !important; }
+    </style>
 </head>
 <body class="antialiased selection:bg-[#00ff41]/30 selection:text-white">
 
@@ -415,6 +424,9 @@
         <button type="button" onclick="window.openModal('admin-modal')" class="font-mono text-xs sm:text-sm text-white/85 hover:text-[#00ff41] transition-colors text-right">
             Müzik
         </button>
+        <button type="button" onclick="window.openModal('sorumluluk-modal')" class="font-mono text-xs sm:text-sm text-white/85 hover:text-[#00ff41] transition-colors text-right">
+            Sorumluluk
+        </button>
     </nav>
 
     <!-- ========================================================== -->
@@ -442,6 +454,7 @@
             <button id="enter-site-btn" type="button" disabled onclick="window.enterSite()" class="w-full py-3 rounded-xl bg-[#00ff41]/25 text-white/40 border border-[#00ff41]/30 font-mono text-xs sm:text-sm font-bold tracking-wider transition-all cursor-not-allowed">
                 [ SİSTEME GİR ]
             </button>
+            <p class="font-mono text-xs text-[#00ff41] mt-2 text-center">Siteye gir, keyfini yaşa</p>
         </div>
     </div>
 
@@ -463,7 +476,12 @@
         <audio id="nex-audio-player" class="w-full h-8 hidden" controls></audio>
         <video id="nex-video-player" class="w-full max-h-28 rounded-lg bg-black border border-[#00ff41]/25 hidden mb-2" playsinline></video>
 
-        <div class="grid grid-cols-4 gap-1.5 mt-1">
+        <label class="flex items-center gap-2 mb-2 font-mono text-[11px] text-[#00ff41]">🔊 Ses
+            <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.7" class="flex-1 accent-[#00ff41] cursor-pointer"
+                   oninput="document.getElementById('nex-audio-player').volume = this.value">
+        </label>
+
+        <div id="player-buttons" class="grid grid-cols-4 gap-1.5 mt-1">
             <button type="button" onclick="window.prevTrack()" class="py-1.5 rounded bg-[#00ff41]/10 border border-[#00ff41]/30 text-[#00ff41] font-mono text-[11px] hover:bg-[#00ff41]/25 cursor-pointer">◀ Önceki</button>
             <button type="button" onclick="window.togglePlayPause()" id="play-pause-btn" class="py-1.5 rounded bg-[#00ff41] text-[#020602] font-mono text-[11px] font-bold hover:bg-[#4dff7a] cursor-pointer">▶ Çal</button>
             <button type="button" onclick="window.nextTrack()" class="py-1.5 rounded bg-[#00ff41]/10 border border-[#00ff41]/30 text-[#00ff41] font-mono text-[11px] hover:bg-[#00ff41]/25 cursor-pointer">Sonraki ▶</button>
@@ -527,6 +545,16 @@
         </div>
     </div>
 
+    <div id="sorumluluk-modal" class="cyber-modal hidden" onclick="if(event.target === this) window.closeAllModals()">
+        <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-3 font-mono">
+            <div class="flex justify-between items-center">
+                <h3 class="text-sm font-bold text-[#00ff41]">// SORUMLULUK</h3>
+                <button type="button" onclick="window.closeAllModals()" class="text-white/60 hover:text-[#00ff41] text-sm cursor-pointer">✕</button>
+            </div>
+            <p class="text-xs text-white/85 leading-relaxed">Bu sitede gördüğünüz her şey eğitici modlardır. Sorumluluk bize ait değil, size aittir.</p>
+        </div>
+    </div>
+
     <div id="admin-modal" class="cyber-modal hidden" onclick="if(event.target === this) window.closeAllModals()">
         <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-4">
             <div class="flex items-center justify-between">
@@ -537,7 +565,7 @@
             <p id="admin-lock" class="font-mono text-xs text-white/75">Müziği değiştirmek için admin hesabıyla giriş yapmalısın.</p>
             <div id="admin-panel-content" class="hidden flex-col gap-4">
                 <p class="font-mono text-xs text-white/75">Bilgisayarından ses veya video dosyası seçerek oynatıcıya ekleyebilirsin:</p>
-                <input id="media-file-input" type="file" accept="audio/mpeg" onchange="window.handleMediaUpload(event)" class="w-full text-xs font-mono text-white/80 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#00ff41]/50 file:bg-[#00ff41]/15 file:text-[#00ff41] file:font-mono file:text-xs hover:file:bg-[#00ff41] hover:file:text-[#020602] cursor-pointer">
+                <input id="media-file-input" type="file" accept="audio/mpeg" multiple onchange="window.handleMediaUpload(event)" class="w-full text-xs font-mono text-white/80 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#00ff41]/50 file:bg-[#00ff41]/15 file:text-[#00ff41] file:font-mono file:text-xs hover:file:bg-[#00ff41] hover:file:text-[#020602] cursor-pointer">
                 <div id="admin-feedback" class="font-mono text-xs text-[#00ff41] min-h-[1rem]"></div>
             </div>
         </div>
@@ -629,14 +657,13 @@
                 }
             };
 
-            // Depodaki muzik.mp3 herkes için site müziği olur
-            fetch(window.MUZIK_URL, { method: 'HEAD' }).then(r => {
-                if (!r.ok) return;
-                playlist.unshift({ name: 'Site müziği', url: window.MUZIK_URL, isVideo: false });
-                currentTrackIndex = 0;
+            // Depodaki müzikler herkesin çalma listesi olur
+            window.setTracks = function (tracks) {
+                playlist = tracks;
+                currentTrackIndex = tracks.length ? 0 : -1;
                 const player = document.getElementById('mini-music-player');
                 if (!player.classList.contains('hidden')) updatePlayerUI();
-            }).catch(() => {});
+            };
 
             // Tüm açık modalları kapatır
             window.closeAllModals = function () {
@@ -837,7 +864,8 @@
                         if (audioEl.src !== track.url) {
                             audioEl.src = track.url;
                         }
-                        audioEl.loop = true;
+                        audioEl.loop = false;
+                        audioEl.onended = () => window.nextTrack();
                         audioEl.play().catch(() => {});
                         if (playPauseBtn) playPauseBtn.textContent = audioEl.paused ? '▶ Çal' : '❚❚ Dur';
                     }
@@ -1010,12 +1038,16 @@
     </script>
 <div id="auth-overlay" class="cyber-modal hidden" style="z-index:2400">
   <div class="glass-matrix-strong rounded-2xl w-full max-w-md p-6 flex flex-col gap-3 font-mono text-xs">
-    <h3 class="text-sm font-bold text-[#00ff41]">// GİRİŞ / KAYIT</h3>
-    <input id="auth-mail" type="email" placeholder="E-posta" class="px-3 py-2.5 rounded-xl bg-[#020602] border border-[#00ff41]/35 text-white">
+    <h3 class="text-sm font-bold text-[#00ff41]">// ÜYELİK</h3>
+    <div class="flex gap-2">
+      <button id="tab-login" type="button" class="flex-1 py-2 rounded-xl border border-[#00ff41]/50">GİRİŞ YAP</button>
+      <button id="tab-signup" type="button" class="flex-1 py-2 rounded-xl border border-[#00ff41]/50">KAYIT OL</button>
+    </div>
+    <input id="auth-name" placeholder="Kullanıcı adı veya e-posta" autocomplete="username" class="px-3 py-2.5 rounded-xl bg-[#020602] border border-[#00ff41]/35 text-white">
     <input id="auth-pass" type="password" placeholder="Şifre (en az 8 karakter)" class="px-3 py-2.5 rounded-xl bg-[#020602] border border-[#00ff41]/35 text-white">
-    <button id="btn-login" class="py-2.5 rounded-xl bg-[#00ff41] text-[#020602] font-bold">GİRİŞ YAP</button>
-    <button id="btn-signup" class="py-2.5 rounded-xl border border-[#00ff41]/50 text-[#00ff41]">KAYIT OL</button>
-    <button id="btn-guest" class="py-2.5 rounded-xl border border-white/20 text-white/80">MİSAFİR GİRİŞİ (8 DK)</button>
+    <button id="btn-submit" type="button" class="py-2.5 rounded-xl bg-[#00ff41] text-[#020602] font-bold">GİRİŞ YAP</button>
+    <button id="btn-guest" class="py-2.5 rounded-xl border border-white/20 text-white/80">MİSAFİR GİRİŞİ (10 DK)</button>
+    <p class="text-white/50 text-[10px]">Gizlilik: giriş yapan herkesin IP adresi, cihaz bilgisi ve giriş saati kaydedilir. Kayıtları yalnızca site yöneticisi görür.</p>
     <div id="auth-msg" class="text-[#00ff41] min-h-[1rem]"></div>
   </div>
 </div>
@@ -1026,36 +1058,59 @@
   const toast = t => { const el = $('cyber-toast'); el.textContent = t; el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 2500); };
   if (!window.supabase || SUPABASE_URL.includes('BURAYA')) { console.warn('Supabase ayarlanmadı'); return; }
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  const LIMIT = 8 * 60 * 1000;
+  const LIMIT = 10 * 60 * 1000;
   let user = null, timer = null;
   const guestLeft = () => { const s = Number(localStorage.getItem('misafir_basla')); return s ? LIMIT - (Date.now() - s) : LIMIT; };
-  const show = () => { $('auth-overlay').classList.remove('hidden'); $('btn-guest').style.display = guestLeft() > 0 ? '' : 'none'; };
+  const show = () => { $('auth-overlay').classList.remove('hidden'); };
   const hide = () => $('auth-overlay').classList.add('hidden');
-  const signedIn = u => { user = u; clearTimeout(timer); hide(); };
+  const signedIn = u => {
+    user = u; clearTimeout(timer); hide();
+    db.from('girisler').insert({ user_id: u.id }).then(({ error }) => { if (error) console.warn('Giriş kaydı yazılamadı', error.message); });
+  };
 
   const enter = window.enterSite;
   window.enterSite = async function () {
     enter();
     const { data } = await db.auth.getSession();
-    if (data.session) signedIn(data.session.user); else show();
+    if (data.session) return signedIn(data.session.user);
+    show();
+    db.from('ziyaretler').insert({ misafir: true }).then(({ error }) => { if (error) console.warn('Ziyaret kaydı yazılamadı', error.message); });
   };
   $('btn-guest').onclick = () => {
-    if (guestLeft() <= 0) return;
+    if (guestLeft() <= 0) return say('Misafir süren doldu, giriş yap ya da kayıt ol.');
     if (!localStorage.getItem('misafir_basla')) localStorage.setItem('misafir_basla', Date.now());
     hide();
     timer = setTimeout(() => { window.closeAllModals(); show(); say('Misafir süren bitti, devam etmek için kayıt ol.'); }, guestLeft());
   };
-  const creds = () => ({ email: $('auth-mail').value.trim(), password: $('auth-pass').value });
-  $('btn-login').onclick = async () => {
-    const { data, error } = await db.auth.signInWithPassword(creds());
-    if (error) return say('Giriş olmadı: ' + error.message);
-    signedIn(data.user);
+  let kayit = false;
+  const mode = k => {
+    kayit = k;
+    $('btn-submit').textContent = k ? 'KAYIT OL' : 'GİRİŞ YAP';
+    $('auth-pass').autocomplete = k ? 'new-password' : 'current-password';
+    for (const [id, on] of [['tab-login', !k], ['tab-signup', k]]) {
+      $(id).style.background = on ? '#00ff41' : 'transparent';
+      $(id).style.color = on ? '#020602' : '#00ff41';
+    }
+    say('');
   };
-  $('btn-signup').onclick = async () => {
-    if (creds().password.length < 8) return say('Şifre en az 8 karakter olmalı.');
-    const { data, error } = await db.auth.signUp(creds());
-    if (error) return say('Kayıt olmadı: ' + error.message);
-    if (data.session) signedIn(data.user); else say('E-postana gelen linke tıkla, sonra giriş yap.');
+  $('tab-login').onclick = () => mode(false);
+  $('tab-signup').onclick = () => mode(true);
+  mode(false);
+  // Kullanıcı adı, Supabase için iç bir adrese çevrilir
+  $('btn-submit').onclick = async () => {
+    const name = $('auth-name').value.trim().toLowerCase();
+    const password = $('auth-pass').value;
+    if (!name.includes('@') && !/^[a-z0-9_]{3,20}$/.test(name)) return say('Kullanıcı adı 3-20 karakter olmalı (a-z, 0-9, _).');
+    if (kayit && password.length < 8) return say('Şifre en az 8 karakter olmalı.');
+    const email = name.includes('@') ? name : name + '@vealsyxx.github.io';
+    const { data, error } = kayit
+      ? await db.auth.signUp({ email, password })
+      : await db.auth.signInWithPassword({ email, password });
+    if (error) return say((kayit ? 'Kayıt olmadı: ' : 'Giriş olmadı: ') + error.message);
+    if (!data.session) return say('E-postana gelen linke tıkla, sonra giriş yap.');
+    $('auth-pass').value = '';
+    toast(kayit ? 'Kayıt tamam ✔' : 'Giriş tamam ✔');
+    signedIn(data.user);
   };
 
   async function send(tur, ad, metin) {
@@ -1103,15 +1158,47 @@
     const i = $('ticket-msg');
     if (await send('ticket', $('ticket-user').value.trim(), i.value.trim())) i.value = '';
   };
-  // Müziği yalnızca admin yükleyebilir (kural sunucuda)
+  // Müzik listesi: herkes dinler, yalnızca admin yükler (kural sunucuda)
+  async function loadTracks() {
+    const { data, error } = await db.storage.from('muzik').list('', { limit: 100, sortBy: { column: 'name', order: 'asc' } });
+    if (error) return console.warn('Müzik listesi alınamadı', error.message);
+    window.setTracks(data.filter(f => /\.mp3$/i.test(f.name)).map(f => ({
+      name: f.name.replace(/^\d+-/, ''),
+      url: db.storage.from('muzik').getPublicUrl(f.name).data.publicUrl,
+      isVideo: false
+    })));
+  }
+  loadTracks();
   window.handleMediaUpload = async e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const { error } = await db.storage.from('muzik').upload('site.mp3', file, { upsert: true, contentType: file.type });
-    $('admin-feedback').textContent = error ? 'Yetkin yok ya da yükleme olmadı.' : 'Site müziği güncellendi.';
+    const files = [...e.target.files];
+    if (!files.length) return;
+    let ok = 0;
+    for (const [n, file] of files.entries()) {
+      const clean = file.name.replace(/\.mp3$/i, '').normalize('NFD').replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 60) || 'muzik';
+      $('admin-feedback').textContent = `Yükleniyor ${n + 1}/${files.length}...`;
+      const { error } = await db.storage.from('muzik').upload(`${Date.now()}-${clean}.mp3`, file, { contentType: 'audio/mpeg' });
+      if (!error) ok++;
+    }
+    $('admin-feedback').textContent = `${ok}/${files.length} müzik yüklendi.`;
+    e.target.value = '';
+    loadTracks();
   };
-  db.auth.onAuthStateChange((_, s) => { user = s ? s.user : null; });
+  db.auth.onAuthStateChange((_, s) => {
+    user = s ? s.user : null;
+    setTimeout(async () => {
+      const { data } = user ? await db.from('adminler').select('user_id').maybeSingle() : { data: null };
+      document.body.classList.toggle('admin', !!data);
+    }, 0);
+  });
 })();
+</script>
+<script>
+    // Başlangıç sesi; tarayıcı ilk denemeyi engellerse sonraki tıklamada çalar
+    (function () {
+        const a = document.getElementById('nex-audio-player');
+        a.volume = 0.7;
+        document.addEventListener('click', () => { if (!document.body.classList.contains('admin') && a.src && a.paused) a.play().catch(() => {}); });
+    })();
 </script>
 </body>
 </html>
